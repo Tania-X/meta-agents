@@ -11,7 +11,7 @@ scaffold for new projects.
 | Path | Role |
 |---|---|
 | `AGENTS.md` | The global working contract. Symlinked to `~/.dsh/AGENTS.md`, so it is in every session. |
-| `PROJECT-CONSTRAINTS.md` | The deeper rationale — why the contract exists, learned the hard way. |
+| `PROJECT-CONSTRAINTS.md` | The deeper rationale — why the contract exists, learned the hard way. `PROJECT-CONSTRAINTS.zh.md` is the Chinese companion for humans; agents read the English file. |
 | `templates/AGENTS.project.md` | Skeleton for a new project's own `AGENTS.md`. |
 | `templates/MEMORY.md` | Skeleton for personal memory; seeded once, never overwritten. |
 | `scripts/install.sh` | Symlinks the contract into the agent homes on this machine. |

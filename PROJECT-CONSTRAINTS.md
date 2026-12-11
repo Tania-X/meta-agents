@@ -1,122 +1,142 @@
-# DSH 项目开工约束
+# DSH Project Constraints
 
-> 这份文件约束**所有通过 DSH 构建的项目**（插件、工具、服务、应用皆然）。
-> 它来自 `dsh-notify-macos` 一次完整探索（26 个 PR / 111 次提交 / 61 轮 AI 评审）的复盘，
-> 不是经验谈，是**用返工换来的硬约束**。开工前通读一遍，Day 0 用它产出那一页纸。
-
----
-
-## 一句话根因
-
-**把"设计"推迟到了实现里：每一轮实现都在重新设计，每一次重新设计都要重建验证。**
-
-由此派生的所有症状：修 bug 多于做功能、AI 评审成了发现方向的手段、测试代码接近产品代码量、
-作者本机状态泄漏进产品、发布工程被留到最后。
+> This file constrains **every project built through DSH** — plugins, tools,
+> services, apps alike. It comes from one full exploration of `dsh-notify-macos`
+> (26 PRs / 111 commits / 61 AI review rounds). It is not advice: it is constraints
+> paid for with rework. Read it before starting, and use it on Day 0 to produce the
+> one page.
 
 ---
 
-## 六条硬约束
+## The root cause, in one sentence
 
-### 1. Day 0 必须产出一页交互契约（不超过一页）
+**Design was deferred into implementation: every round of implementation redesigned,
+and every redesign rebuilt the verification.**
 
-必须回答完这六项，**任何一项写不出来就别开始写代码**：
-
-| 项 | 要求 |
-| --- | --- |
-| 谁用 | 具体到"我自己 / 朋友 / 团队"，不是"用户" |
-| 唯一任务 | 一句话，只解决一件事；多于一件就砍 |
-| 3–5 条人工验收场景 | 可手动执行、有明确"对/错"的画面，**这是验收的全部依据** |
-| 明确不做 | 写下来。这是最值钱的一栏，防止需求无限膨胀 |
-| 环境事实 | 进程模型 / 权限模型 / 平台差异 / 打包与安装路径（见约束 5） |
-| 发布形态 | 别人怎么装、怎么跑、怎么卸载（见约束 6） |
-
-**变更规则**：需求变更**先改这一页纸**，再动代码。改了纸就要重新跑那 3–5 条验收场景。
-
-### 2. 不可自动验证的需求，一律先做原型
-
-观感、手感、"窗口有没有到我面前"这类需求，**文字描述永远无法收敛**。
-做法：先做一个**只演示该效果的独立原型**（不接入产品、不写正式测试），对齐后再落进产品。
-
-> 反例（本项目的学费）：为"淡出更明显"这个纯观感需求，改参数、跑评审、补测试，最后整块删除 ——
-> 因为双方对"明显"的理解从一开始就不同。
-
-### 3. 每加一层"判定"，先问它能不能自动验证
-
-不能自动验证 → 只有两个合法选择：
-
-- **改设计**，让它不需要这层判定（首选）；
-- 显式登记为**人工验收项**，并注明"谁在什么时候测"。
-
-绝不允许悄悄加一层"猜"的逻辑（猜用户看没看见、猜意图、猜要不要重试）。猜出来的复杂度不产生价值，
-只产生新的失败面。
-
-### 4. 人管方向，AI 管实现；评审只守缺陷
-
-| 角色 | 负责 | 不负责 |
-| --- | --- | --- |
-| 人 | 目标、取舍、"不做"清单、人工验收判定 | 不该被要求做逐行验证 |
-| AI | 设计草案、实现、自动验证、证据 | 不该自行决定产品方向 |
-| AI 评审 | **代码缺陷**（安全、边界、竞态、误用 API） | **不决定"这功能该不该存在"** |
-
-把评审当方向盘，就会为一个最终该删除的功能反复打磨。
-
-### 5. Day 0 收集环境事实，它们是约束不是细节
-
-进程模型、权限模型（谁会弹授权、授权归属谁）、临时目录与路径语义、平台差异、
-打包与分发（架构、签名、隔离标记）、重启后什么会失效。
-
-> 本项目为此付过账：授权归属"启动方"、`$TMPDIR` vs `/tmp`、守护进程被 SIGHUP/SIGPIPE 静默杀死、
-> 单实例语义、arm64 vs universal、下载隔离标记 —— 每一项都是**发现一次返工一次**。
-
-### 6. 能被别人一条命令装上，才算"做完"
-
-LICENSE、README（使用优先）、CHANGELOG、版本号、安装命令、卸载方式、隐私体检
-（凭据、绝对路径、真实 ID）—— 这些**从第一天就在清单上**，不是收尾工作。
-
-> 反例：本项目最后两小时全在补这些欠账，而"发给朋友试试"这句话出现时，才发现产品从未被定义成
-> "别人能装的东西"。
-
-### 7. 验证必须落在**真实对象**上，不是落在"我以为改了"上
-
-三种最常见的假验证，本项目一天内三种都遇到：
-
-| 假验证 | 真相 | 正确做法 |
-| --- | --- | --- |
-| 改了源码 → 认为行为已改 | 补丁可能根本没匹配上（Python `replace` 静默无操作），或产物是旧的（SwiftPM 缓存） | 验证**产物**：比对二进制哈希是否变化 / 让产物自己报出内嵌指纹 |
-| 找到一条证据就下结论 | 日志里"有拒绝记录"可能是**上一次运行**留下的；`show` 本来就不回包，"没收到回复"证明不了"被拒绝" | 断言要能**分辨真假**：只查本次新增的日志区间；用**会回复**的命令当探针；把"修复前必须红"实测一遍（咬合验证） |
-| `git push` 成功 → 认为 PR 已更新 | 人可能不在以为的分支上，`push origin HEAD` 推的是**当前分支** | 推送后核对 **PR 的 head SHA 是否移动**，并显式写分支名；CI 没触发时先怀疑"提交到底在哪" |
-
-> 推论：任何"检查通过"的结论，都要能回答"如果它是坏的，这条检查会怎么响？"—— 答不出来就还不是检查。
-> 与之配套：**检查工具本身对错误必须报错**（对 API 失败静默的轮询会把"查不到"伪装成"没问题"）。
+Every symptom follows from it: more fixing than building, AI review becoming the way
+to discover direction, test code approaching product code, the author's local state
+leaking into the product, release engineering left to the last hours.
 
 ---
 
-## 危险信号（出现即停手重新设计）
+## Hard constraints
 
-- **fix 多于 feat**：说明每加一个行为都在制造新缺陷面。
-- 测试代码量逼近或超过产品代码量：多半在为不可验证的特性搭脚手架。
-- **同一个根因跨多个 PR 反复出现**：说明定义没写下来（本项目"什么算用户已不需要这张卡"跨了 4 个 PR）。
-- 为观感/参数反复微调：需求本身没对齐，先做原型。
-- 评审在决定方向、或为了过评审而改代码。
-- 文档里出现作者本机的绝对路径、真实 ID、私有配置：产品化没做。
-- 你（人）被要求做本可自动完成的验证；或 AI 汇报"已验证"却给不出证据链。
+### 1. Day 0 produces a one-page interaction contract (no longer than a page)
+
+All six items must be answered. **If one cannot be written, do not start coding.**
+
+| Item | Requirement |
+|---|---|
+| Who uses it | Concrete: "me / a friend / the team" — not "users". |
+| The single task | One sentence, one problem solved. More than one → cut. |
+| 3–5 manual acceptance scenarios | Runnable by hand, with an unambiguous right/wrong picture. **This is the entire basis of acceptance.** |
+| Explicit non-goals | Written down. The most valuable column — it stops infinite scope growth. |
+| Environment facts | Process model / permission model / platform differences / packaging and install paths (see 5). |
+| Release shape | How someone else installs, runs and uninstalls it (see 6). |
+
+**Change rule**: a requirement change edits that page first, then the code. Editing
+the page re-runs the 3–5 acceptance scenarios.
+
+### 2. Requirements that cannot be verified automatically get a prototype first
+
+Look, feel, "did the window come to my front" — these never converge in prose.
+Build a standalone prototype that demonstrates only that effect (not wired into the
+product, no formal tests). Align on it, then land it.
+
+> Counter-example, tuition paid: for the pure-perception requirement "make the fade
+> more obvious", we tuned parameters, ran reviews and added tests, then deleted the
+> whole block — the two sides had meant different things by "obvious" from the start.
+
+### 3. Every layer of judgement must be auto-verifiable
+
+If it cannot be, there are exactly two legal options:
+
+- **Change the design** so the judgement is unnecessary (preferred);
+- Register it as a **manual acceptance item**, naming who tests it and when.
+
+Never quietly add a layer of guessing — whether the user saw it, what they meant,
+whether to retry. Guessed complexity buys no value, only new failure surface.
+
+### 4. Humans own direction, AI owns implementation; review only guards defects
+
+| Role | Owns | Does not own |
+|---|---|---|
+| Human | goals, trade-offs, the non-goals list, manual acceptance verdicts | line-by-line verification |
+| AI | design drafts, implementation, automated verification, evidence | product direction |
+| AI review | **code defects** — security, boundaries, races, API misuse | **whether the feature should exist** |
+
+Treat review as a steering wheel and you will polish a feature that should be deleted.
+
+### 5. Environment facts are constraints, not details
+
+Process model; permission model (who gets prompted, who owns the grant); temp
+directories and path semantics; platform differences; packaging and distribution
+(architecture, signing, quarantine flags); what breaks after a restart.
+
+> Paid for in this project: grant ownership ("the launcher"), `$TMPDIR` vs `/tmp`,
+> daemons killed silently by SIGHUP/SIGPIPE, single-instance semantics, arm64 vs
+> universal, download quarantine — each one reworked the day it was discovered.
+
+### 6. "Done" means someone else installs it with one command
+
+LICENSE, README (usage first), CHANGELOG, version, install command, uninstall path,
+privacy check (credentials, absolute paths, real IDs). These are on the list from day
+one, not the last two hours.
+
+> Counter-example: the final two hours went into paying exactly these debts; the
+> sentence "send it to a friend" exposed that the product had never been defined as
+> something someone installs.
+
+### 7. Verification lands on the real object, not on "I think I changed it"
+
+Three fakes, all hit within one day:
+
+| Fake verification | The truth | The right way |
+|---|---|---|
+| Changed the source → behavior changed | The patch may never have matched (Python `replace` is a silent no-op), or the artifact is stale (SwiftPM cache) | Verify the **artifact**: compare binary hashes, or make the artifact report an embedded fingerprint |
+| One piece of evidence → conclusion | "A deny record exists" may be from the **previous** run; `show` does not reply, so "no reply" proves nothing | Assertions must tell fake from real: query only the log window this run produced; probe with a command that **replies**; watch the fix fail before it passes |
+| `git push` succeeded → the PR is updated | You may be on another branch; `push origin HEAD` pushes **the current branch** | After pushing, check that the PR head SHA moved, and name the branch explicitly. When CI does not trigger, suspect "where did the commit actually go" |
+
+> Corollary: any "check passed" conclusion must answer *if it were broken, how would
+> this check fire?* If you cannot answer, it is not a check. The same applies to
+> tools: **a check must fail loudly on its own errors** — a poller silent on API
+> failure disguises "cannot query" as "all good".
 
 ---
 
-## 每次开工的固定动作（照抄执行）
+## Danger signals (stop and redesign)
 
-1. 写那一页纸（六项，见约束 1）；
-2. 列出 3–5 条人工验收场景，约定**谁在什么时候跑**；
-3. 列出明确不做的清单；
-4. 收集环境事实（约束 5），把不可协商的约束写进纸里；
-5. 定发布形态：安装命令、版本号规则、文档最小集（约束 6）；
-6. 然后才开始写第一行代码；
-7. 每完成**一个可感知行为** → 立刻跑一次人工验收（3 分钟级），再继续下一个。
+- **More fixes than features**: every new behavior is creating a new defect surface.
+- Test code approaching or exceeding product code: probably scaffolding for features
+  that cannot be verified.
+- **The same root cause across several PRs**: the definition was never written down
+  ("what counts as the user no longer needing this card" spanned 4 PRs).
+- Repeated tuning of look or parameters: the requirement was never aligned.
+  Prototype first.
+- Review deciding direction, or code changed to pass review.
+- The author's absolute paths, real IDs or private config in docs: not productized.
+- You, the human, asked to do verification that could be automated; or AI reports
+  "verified" with no evidence chain.
 
 ---
 
-## 沉淀规则
+## Fixed actions at kickoff (copy and run)
 
-- **"不做"的决策与原因**要郑重记录（这类记录的价值高于过程日志）；
-- 过程性的踩坑记录可以写，但要与"决策记录"分开，避免文档变成战报；
-- 每次复盘只留**结论 + 约束**，不要留情绪与流水账。
+1. Write the page (six items, constraint 1).
+2. List 3–5 manual acceptance scenarios, and agree who runs them and when.
+3. Write the non-goals.
+4. Collect environment facts (constraint 5); put the non-negotiable ones on the page.
+5. Fix the release shape: install command, version rule, minimum docs (constraint 6).
+6. Only then write the first line of code.
+7. After **each perceivable behavior**, run the manual acceptance pass (about three
+   minutes), then continue.
+
+---
+
+## What to deposit
+
+- Decisions *not* to do something, and why, are recorded with care: they outvalue
+  process logs.
+- Process pitfalls may be recorded too, but kept apart from decision records, so the
+  docs do not turn into a war diary.
+- Each retro keeps **conclusions and constraints** only — no emotion, no blow-by-blow.
